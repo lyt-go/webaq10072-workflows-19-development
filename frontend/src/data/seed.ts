@@ -179,10 +179,15 @@ appendExtra()
   tx.whitelist?.push(
     { id:6,status:'已确认',pending:false,abnormal:false,'标签名称':'table','允许属性':'class,style,border','匹配模式':'*','稿件标识':'DOC-100','经手编辑':'张安全','登记日期':'2026-09-23','备注':'表格标签白名单' },
     { id:7,status:'待确认',pending:true,abnormal:false,'标签名称':'pre','允许属性':'class,style','匹配模式':'*','稿件标识':'DOC-101','经手编辑':'李审计','登记日期':'2026-09-24','备注':'预格式化文本标签待确认' },
+    { id:8,status:'已确认',pending:false,abnormal:false,'标签名称':'strong','允许属性':'title,class','匹配模式':'*','稿件标识':'DOC-200','经手编辑':'王安全','登记日期':'2026-12-01','备注':'本稿获准加粗并可带title' },
+    { id:9,status:'已确认',pending:false,abnormal:false,'标签名称':'p','允许属性':'class','匹配模式':'*','稿件标识':'DOC-200','经手编辑':'王安全','登记日期':'2026-12-01','备注':'本稿段落白名单' },
+    { id:10,status:'待确认',pending:true,abnormal:false,'标签名称':'span','允许属性':'class,style','匹配模式':'*','稿件标识':'DOC-200','经手编辑':'张安全','登记日期':'2026-12-02','备注':'span尚未确认，不形成浏览器元素但词语保留' },
+    { id:11,status:'已确认',pending:false,abnormal:false,'标签名称':'em','允许属性':'class','匹配模式':'*','稿件标识':'DOC-201','经手编辑':'李审计','登记日期':'2026-12-03','备注':'别稿许可，不影响DOC-200' },
   )
   tx.sanitize?.push(
     { id:8,status:'已确认',pending:false,abnormal:false,'输入片段':'<iframe src="javascript:alert(1)"></iframe>','命中规则':'XSS_JS_URI_SANITIZE','净化结果':'','稿件标识':'DOC-102','经手编辑':'王安全','登记日期':'2026-09-25','备注':'iframe清空处理' },
     { id:9,status:'草稿',pending:true,abnormal:false,'输入片段':'<link rel="stylesheet" href="data:text/css,body{background:url(javascript:alert(1))}">','命中规则':'XSS_CSS_IMPORT','净化结果':'','稿件标识':'DOC-103','经手编辑':'赵审核','登记日期':'2026-09-26','备注':'link CSS注入草稿' },
+    { id:10,status:'已确认',pending:false,abnormal:false,'输入片段':'<p onclick="x()">导语 <strong title="要点">重点词语</strong><span class="hl">附加说明</span></p>','命中规则':'XSS_ATTR_REMOVE','净化结果':'<p>导语 <strong title="要点">重点词语</strong><span class="hl">附加说明</span></p>','稿件标识':'DOC-200','经手编辑':'王安全','登记日期':'2026-12-04','备注':'本稿strong带title获准，span尚未确认' },
   )
   tx.blind?.push(
     { id:6,status:'已确认',pending:false,abnormal:false,'注入字符串':"' UNION SELECT username,password FROM users--",'响应特征':'返回用户凭据','判定结论':'存在注入','稿件标识':'DOC-104','经手编辑':'李审计','登记日期':'2026-11-15','备注':'UNION联合查询注入' },

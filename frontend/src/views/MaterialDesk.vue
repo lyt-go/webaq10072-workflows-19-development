@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { changeRelease, dispatchMaterial, listSourceRecords, materialKinds, receivingDesks, registerMaterial, reviseMaterial, type Desk, type MaterialKind } from '@/handover/ledger'
 import { useLedger } from '@/handover/useLedger'
+import { listRows } from '@/data/local-store'
+import SafeHtml from '@/handover/SafeHtml.vue'
 
+const route = useRoute()
 const { ledger, notice, error, run } = useLedger()
 const title = ref('')
 const body = ref('')
@@ -14,6 +18,26 @@ const keyword = ref('')
 const records = ref<ReturnType<typeof listSourceRecords>>([])
 const materials = computed(() => ledger.value.materials.filter(r => r.title.includes(keyword.value.trim())))
 const current = computed(() => ledger.value.materials.find(r => r.id === selected.value))
+
+watch(
+  () => route.query,
+  (query) => {
+    if (typeof query.source === 'string' && query.source.startsWith('sanitize:')) {
+      loadRecords()
+      source.value = query.source
+      const rowId = Number(query.source.split(':')[1])
+      const linked = listRows('sanitize').find(row => Number(row.id) === rowId)
+      if (linked) {
+        title.value = `离线摘录 · 净化记录 #${rowId}`
+        body.value = String(linked['净化结果'] ?? '')
+      }
+      if (typeof query.kind === 'string' && (materialKinds as readonly string[]).includes(query.kind)) {
+        kind.value = query.kind as MaterialKind
+      }
+    }
+  },
+  { immediate: true },
+)
 
 function loadRecords() {
   run(() => { records.value = listSourceRecords() }, '已读取现有工作台记录')
@@ -71,6 +95,24 @@ function edit(key: string) {
         <h4>第 {{ revision.number }} 版 · {{ revision.state }}</h4>
         <p class="handover-body">{{ revision.body }}</p>
         <p v-if="revision.source">来源 {{ revision.source.title }} · {{ revision.source.state }}</p>
+        <template v-if="revision.layout">
+          <h4>核发时冻结的获准版式</h4>
+          <SafeHtml :html="revision.layout.html" />
+          <p class="page-desc">
+            冻结于 {{ new Date(revision.layout.frozenAt).toLocaleString() }} ·
+            <span :class="revision.layout.complete ? 'pass-tag' : 'warn-tag'">
+              {{ revision.layout.complete ? '完整版式获准' : '含未获准项，仅获准部分形成元素' }}
+            </span>
+          </p>
+          <ul class="layout-list">
+            <li v-for="rule in revision.layout.rules" :key="rule.tag">
+              <code>&lt;{{ rule.tag }}&gt;</code> 允许属性：{{ rule.attrs.join('、') || '（仅标签本身）' }}
+            </li>
+          </ul>
+        </template>
+        <p v-else-if="revision.source?.module === 'sanitize' && revision.state === '草稿'" class="page-desc">
+          核发时将按该净化记录所属稿件的当前白名单冻结版式快照。
+        </p>
         <button v-if="revision.state === '草稿'" class="btn" @click="run(() => changeRelease(current!.id, revision.number, '已核发'), '版本已核发')">核发材料</button>
         <template v-if="revision.state === '已核发'">
           <button class="btn" @click="run(() => dispatchMaterial(current!.id, revision.number, desk), '已送交接班席')">送交接班席</button>

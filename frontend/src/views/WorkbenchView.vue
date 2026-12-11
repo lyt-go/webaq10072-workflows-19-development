@@ -46,6 +46,8 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <RouterLink v-if="meta.key === 'sanitize'" class="link" :to="`/sanitize/layout/${row.id}`"
+              :data-testid="`layout-${row.id}`">版式核看</RouterLink>
             <button v-for="action in meta.actions" :key="action" class="link" type="button"
               :data-testid="`action-${row.id}-${action}`" @click="runAction(action, row)">{{ action }}</button>
           </td>

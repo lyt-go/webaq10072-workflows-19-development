@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { publicCatalog, recordReceiptCheck, type ReceiptCheck } from '@/handover/ledger'
 import { useLedger } from '@/handover/useLedger'
 import type { ReceiptDocument } from '@/handover/fileReceipt'
+import SafeHtml from '@/handover/SafeHtml.vue'
 
 const { ledger, notice, error, run } = useLedger()
 const receipt = ref<ReceiptDocument>()
@@ -43,9 +44,21 @@ function complete(result: ReceiptCheck['result']) {
     <section v-if="receipt" class="handover-card" aria-label="回执正文">
       <h3>{{ receipt.materialTitle }} · 第 {{ receipt.revision }} 版</h3>
       <p class="handover-body">{{ receipt.body }}</p>
+      <template v-if="receipt.layout">
+        <h4>回执冻结的发布副本</h4>
+        <SafeHtml :html="receipt.layout.html" data-testid="receipt-review-layout" />
+        <ul class="layout-list">
+          <li v-for="rule in receipt.layout.rules" :key="rule.tag">
+            <code>&lt;{{ rule.tag }}&gt;</code> 允许属性：{{ rule.attrs.join('、') || '（仅标签本身）' }}
+          </li>
+        </ul>
+      </template>
       <time :datetime="receipt.receivedAt">{{ new Date(receipt.receivedAt).toLocaleString() }}</time>
       <label v-if="catalog.length">选择参照材料 <select v-model.number="selection"><option v-for="(item, index) in catalog" :key="index" :value="index">{{ item.title }} · 第 {{ item.version }} 版</option></select></label>
-      <p v-if="other" class="handover-body">{{ other.body }}</p>
+      <template v-if="other">
+        <SafeHtml v-if="other.layout" :html="other.layout.html" data-testid="catalog-reference-layout" />
+        <p v-else class="handover-body">{{ other.body }}</p>
+      </template>
       <p v-else>当前没有可对照的已核发材料</p>
       <label>核对说明 <input v-model="note" maxlength="300" /></label>
       <button class="btn primary" @click="complete('相符')">记为相符</button>

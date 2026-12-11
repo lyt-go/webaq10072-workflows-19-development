@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/handover/published', name: 'handover-published', component: () => import('@/views/PublishedMaterial.vue') },
     { path: '/handover/audit', name: 'handover-audit', component: () => import('@/views/HandoverAudit.vue') },
     { path: '/handover/review', name: 'receipt-review', component: () => import('@/views/ReceiptReview.vue') },
+    { path: '/sanitize/layout/:id(\\d+)', name: 'sanitize-layout', component: () => import('@/views/LayoutReview.vue') },
     { path: '/:moduleKey', name: 'module', component: WorkbenchView, props: true },
   ],
 })

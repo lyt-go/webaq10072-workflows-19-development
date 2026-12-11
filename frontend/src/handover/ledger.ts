@@ -1,5 +1,6 @@
 import { listRows } from '@/data/local-store'
 import { MODULE_BY_KEY } from '@/data/modules'
+import { sanitizeSnapshot, type LayoutSnapshot } from '@/domain/layout'
 
 export const materialKinds = ['简报正文', '离线摘录', '发布清单'] as const
 export const receivingDesks = ['早班', '晚班', '发布值守'] as const
@@ -8,9 +9,9 @@ export type Desk = typeof receivingDesks[number]
 
 type Source = { module: string; row: number; title: string; state: string }
 type Material = { id: string; title: string; kind: MaterialKind; revisions: Revision[] }
-type Revision = { number: number; body: string; createdAt: string; state: '草稿' | '已核发' | '已撤回'; source?: Source }
+type Revision = { number: number; body: string; createdAt: string; state: '草稿' | '已核发' | '已撤回'; source?: Source; layout?: LayoutSnapshot }
 type Handover = { id: string; materialId: string; revision: number; desk: Desk; state: '待领取' | '已领取' | '已办结' | '已退回'; createdAt: string; receipt?: Receipt }
-type Receipt = { materialTitle: string; body: string; kind: MaterialKind; revision: number; source?: Source; receivedAt: string; resolution?: string }
+type Receipt = { materialTitle: string; body: string; kind: MaterialKind; revision: number; source?: Source; layout?: LayoutSnapshot; receivedAt: string; resolution?: string }
 type Event = { id: string; at: string; action: string; target: string; desk?: Desk }
 export type ReceiptCheck = { id: string; title: string; revision: number; result: '相符' | '有出入'; note: string; checkedAt: string }
 type Ledger = { version: 1; materials: Material[]; handovers: Handover[]; events: Event[]; checks: ReceiptCheck[] }
@@ -95,9 +96,14 @@ export function reviseMaterial(key: string, body: string, source?: Source) {
 
 export function changeRelease(key: string, number: number, next: '已核发' | '已撤回') {
   return update(ledger => {
-    const revision = revisionAt(materialAt(ledger, key), number)
+    const material = materialAt(ledger, key)
+    const revision = revisionAt(material, number)
     if (next === '已核发' && revision.state !== '草稿') throw new Error('只能核发草稿版本')
     if (next === '已撤回' && revision.state !== '已核发') throw new Error('只能撤回已核发版本')
+    if (next === '已核发' && revision.source?.module === 'sanitize' && !revision.layout) {
+      // 核发即冻结：此后白名单许可再变化，也不改写已经确认的版式与规则。
+      revision.layout = sanitizeSnapshot(revision.source.row)
+    }
     revision.state = next
     append(ledger, next === '已核发' ? '核发材料' : '撤回核发', key)
   })
@@ -119,12 +125,13 @@ export function dispatchMaterial(key: string, number: number, desk: Desk) {
 export function receiveHandover(key: string) {
   return update(ledger => {
     const handover = handoverAt(ledger, key)
-    if (handover.state !== '待领取') throw new Error('此交接已经受理')
+    // 已退回的申请允许重新领取办理，原凭据保留；其余状态不得重复受理。
+    if (handover.state !== '待领取' && handover.state !== '已退回') throw new Error('此交接已经受理')
     const material = materialAt(ledger, handover.materialId)
     const revision = revisionAt(material, handover.revision)
     if (revision.state !== '已核发') throw new Error('材料已失去领取资格')
     handover.receipt = { materialTitle: material.title, body: revision.body, revision: revision.number,
-      kind: material.kind, source: revision.source, receivedAt: now() }
+      kind: material.kind, source: revision.source, layout: revision.layout, receivedAt: now() }
     handover.state = '已领取'
     append(ledger, '领取材料', key, handover.desk)
   })
@@ -145,7 +152,12 @@ export function resolveHandover(key: string, next: '已办结' | '已退回', ex
 export function publicCatalog(ledger: Ledger) {
   return ledger.materials.flatMap(material => material.revisions.filter(r => r.state === '已核发').map(revision => ({
     title: material.title, kind: material.kind, version: revision.number, body: revision.body,
-  })))
+    source: revision.source, layout: revision.layout,
+  }))).filter(item =>
+    // 带版式快照的材料，只有核发时即完整版式获准才能进入发布目录；
+    // 目录直接采用冻结副本，不与核发之后的新规则许可拼接。
+    !item.layout || item.layout.complete,
+  )
 }
 
 export function internalReceipt(ledger: Ledger, key: string) {
